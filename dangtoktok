@@ -1,0 +1,2145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>🫧 당톡톡 - 혈당 & 인슐린 관리</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Identity Services (OAuth 2.0) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- Google Fonts: Gowun Dodum & Jua -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-cream: #FFFDF9;
+      --text-warm: #4A3F35;
+      --text-muted: #7D6E63;
+      --peach: #FFB5A7;
+      --lavender: #CDB4DB;
+    }
+
+    body {
+      font-family: 'Gowun Dodum', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-warm);
+      background: linear-gradient(135deg, #FDF2F0 0%, #FFFDF9 50%, #F3EFFE 100%);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-cute {
+      font-family: 'Jua', 'Gowun Dodum', sans-serif;
+    }
+
+    /* Smooth custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #E8D5CE;
+      border-radius: 999px;
+    }
+
+    /* Soft pastel card shadow */
+    .pastel-card {
+      background: #FFFFFF;
+      border: 1.5px solid #F6EAE5;
+      border-radius: 24px;
+      box-shadow: 0 6px 20px rgba(215, 175, 165, 0.12);
+    }
+
+    /* Animations */
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes slideUp {
+      0% { transform: translateY(100%); opacity: 0.4; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-pop {
+      animation: popIn 0.22s ease-out forwards;
+    }
+    .animate-slide-up {
+      animation: slideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .animate-spin-slow {
+      animation: spinSlow 1s linear infinite;
+    }
+
+    /* Hide number input arrows */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-[#FFE5D9] selection:text-[#4A3F35]">
+
+  <!-- Mobile-First App Shell -->
+  <div id="app" class="max-w-md mx-auto min-h-screen bg-[#FFFDF9] shadow-2xl relative flex flex-col border-x border-[#F6EAE5]">
+
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-30 bg-[#FFFDF9]/90 backdrop-blur-md px-4 pt-4 pb-3 border-b border-[#F6EAE5]">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#FFE5D9] to-[#F3EFFE] flex items-center justify-center text-xl shadow-sm relative">
+            🫧<span class="text-[10px] absolute -bottom-0.5 -right-0.5">🍓</span>
+          </span>
+          <div>
+            <h1 class="font-cute text-xl tracking-wide text-[#4A3F35] leading-none flex items-center gap-1">
+              당톡톡 <span class="text-xs text-[#FFB5A7]">✨</span>
+            </h1>
+            <p class="text-[11px] text-[#7D6E63] mt-0.5">톡톡 남기는 혈당·인슐린 기록</p>
+          </div>
+        </div>
+
+        <!-- Google Drive Sync Pill -->
+        <button id="syncBtn" onclick="triggerDriveSync()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-[#F3EFFE] text-[#6D4C91] border border-[#E4D7F5] active:scale-95 transition">
+          <span id="syncIcon" class="inline-block">☁️</span>
+          <span id="syncText">연결 안 됨</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main id="mainContent" class="flex-1 px-4 pt-4 pb-28 overflow-y-auto">
+      <!-- Dynamic tab content rendered here -->
+    </main>
+
+    <!-- Fixed Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-white/95 backdrop-blur-md border-t border-[#F6EAE5] px-2 py-2 shadow-[0_-4px_20px_rgba(215,175,165,0.12)]">
+      <div class="grid grid-cols-4 gap-1">
+        <button onclick="switchTab('today')" id="nav-today" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition">
+          <span class="text-xl leading-none">🏠</span>
+          <span class="text-[11px] mt-1 font-medium">오늘</span>
+        </button>
+        <button onclick="switchTab('calendar')" id="nav-calendar" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition">
+          <span class="text-xl leading-none">📅</span>
+          <span class="text-[11px] mt-1 font-medium">캘린더</span>
+        </button>
+        <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition">
+          <span class="text-xl leading-none">📊</span>
+          <span class="text-[11px] mt-1 font-medium">분석</span>
+        </button>
+        <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition">
+          <span class="text-xl leading-none">⚙️</span>
+          <span class="text-[11px] mt-1 font-medium">설정</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Modal / Bottom-Sheet Overlay -->
+    <div id="modalOverlay" class="fixed inset-0 z-50 hidden bg-[#4A3F35]/35 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="handleOverlayClick(event)">
+      <div id="modalContent" class="w-full max-w-md bg-[#FFFDF9] rounded-t-[28px] sm:rounded-[28px] max-h-[88vh] overflow-y-auto p-5 shadow-2xl border border-[#F6EAE5] animate-slide-up">
+        <!-- Modal body injected dynamically -->
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full bg-[#4A3F35] text-white text-xs font-medium shadow-lg flex items-center gap-2 whitespace-nowrap animate-pop">
+      <span id="toastMsg">저장되었어요!</span>
+    </div>
+
+    <!-- Hidden File Input for JSON Import -->
+    <input type="file" id="jsonFileInput" accept=".json" class="hidden" onchange="handleJsonImport(event)" />
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. CONSTANTS, DATE HELPERS & INITIAL SAMPLE DATA
+    ========================================================================= */
+    const STORAGE_KEY = 'dangtoktok_v2_data';
+    const TOKEN_STORAGE_KEY = 'dangtoktok_drive_token';
+    const DRIVE_FILE_NAME = 'dangtoktok_records.json';
+    const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email';
+    const LOW_GLUCOSE_THRESHOLD = 70;
+
+    function formatDateStr(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateStr(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function getTodayStr() {
+      return formatDateStr(new Date());
+    }
+
+    function getCurrentTimeStr() {
+      const now = new Date();
+      return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function addHoursToTime(timeStr, hoursToAdd) {
+      if (!timeStr || !timeStr.includes(':')) return getCurrentTimeStr();
+      const [h, m] = timeStr.split(':').map(Number);
+      const totalMins = (h * 60 + m + hoursToAdd * 60) % (24 * 60);
+      const nh = Math.floor(totalMins / 60);
+      const nm = totalMins % 60;
+      return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`;
+    }
+
+    function formatDisplayDate(dateStr) {
+      const d = parseDateStr(dateStr);
+      const days = ['일', '월', '화', '수', '목', '금', '토'];
+      return `${d.getMonth() + 1}월 ${d.getDate()}일 (${days[d.getDay()]})`;
+    }
+
+    function shiftDate(dateStr, deltaDays) {
+      const d = parseDateStr(dateStr);
+      d.setDate(d.getDate() + deltaDays);
+      return formatDateStr(d);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    const MEAL_META = {
+      breakfast: { label: '아침', icon: '🍳', bg: 'bg-[#FFF5EB]', border: 'border-[#FDE2C8]', defaultTime: '08:00' },
+      lunch:     { label: '점심', icon: '🍱', bg: 'bg-[#F0FAF4]', border: 'border-[#D3F0DE]', defaultTime: '12:30' },
+      dinner:    { label: '저녁', icon: '🍽️', bg: 'bg-[#F6F0FF]', border: 'border-[#E5D7FA]', defaultTime: '18:30' }
+    };
+
+    const EXERCISE_TYPES = ['산책', '스트레칭', '요가', '실내운동', '계단오르기', '자전거'];
+
+    function createInitialData() {
+      const today = getTodayStr();
+      const d = (offset) => shiftDate(today, offset);
+      return {
+        version: '2.0',
+        updatedAt: new Date().toISOString(),
+        driveSync: {
+          connected: false,
+          clientId: '',
+          email: '',
+          fileId: null,
+          path: DRIVE_FILE_NAME,
+          lastSynced: ''
+        },
+        settings: {
+          targets: {
+            fastingNormalMax: 99,
+            postMealNormalMax: 139
+          },
+          favoriteKeywords: ['현미밥', '잡곡밥', '샐러드', '된장찌개', '김치찌개', '닭가슴살', '두유', '파스타', '계란말이', '샌드위치']
+        },
+        records: {
+          [d(-5)]: {
+            fasting: { glucose: 96, time: '07:10' },
+            meals: [
+              { id: 'm1', type: 'breakfast', time: '08:00', menuText: '무가당 두유, 삶은 계란 2개, 방울토마토', keywords: ['두유', '계란'], rapidInsulin: { dose: 2, time: '07:50' }, exercise: { done: false, type: '산책', minutes: 0 }, postMeal2h: { glucose: 118, time: '10:05' }, memo: '' },
+              { id: 'm2', type: 'lunch', time: '12:20', menuText: '현미밥 반공기, 된장찌개, 계란말이', keywords: ['현미밥', '된장찌개', '계란말이'], rapidInsulin: { dose: 4, time: '12:10' }, exercise: { done: true, type: '산책', minutes: 20 }, postMeal2h: { glucose: 126, time: '14:25' }, memo: '점심 후 회사 앞 산책' },
+              { id: 'm3', type: 'dinner', time: '18:40', menuText: '크림 파스타, 마늘빵 1조각', keywords: ['파스타', '마늘빵'], rapidInsulin: { dose: 6, time: '18:30' }, exercise: { done: false, type: '산책', minutes: 0 }, postMeal2h: { glucose: 176, time: '20:50' }, memo: '면 요리라 많이 오름' }
+            ],
+            bedtime: { longInsulin: { dose: 12, time: '22:30' } }
+          },
+          [d(-4)]: {
+            fasting: { glucose: 104, time: '07:15' },
+            meals: [
+              { id: 'm4', type: 'breakfast', time: '08:10', menuText: '닭가슴살 샐러드, 두유', keywords: ['닭가슴살', '샐러드', '두유'], rapidInsulin: { dose: 2, time: '08:00' }, exercise: { done: false, type: '산책', minutes: 0 }, postMeal2h: { glucose: 112, time: '10:15' }, memo: '' },
+              { id: 'm5', type: 'lunch', time: '12:30', menuText: '잡곡밥, 김치찌개, 두부조림', keywords: ['잡곡밥', '김치찌개', '두부'], rapidInsulin: { dose: 4, time: '12:20' }, exercise: { done: false, type: '산책', minutes: 0 }, postMeal2h: { glucose: 152, time: '14:40' }, memo: '회의 때문에 못 걸음' },
+              { id: 'm6', type: 'dinner', time: '18:50', menuText: '현미밥 반공기, 연어구이, 샐러드', keywords: ['현미밥', '연어구이', '샐러드'], rapidInsulin: { dose: 4, time: '18:40' }, exercise: { done: true, type: '요가', minutes: 20 }, postMeal2h: { glucose: 121, time: '20:55' }, memo: '' }
+            ],
+            bedtime: { longInsulin: { dose: 12, time: '22:30' } }
+          },
+          [d(-3)]: {
+            fasting: { glucose: 94, time: '07:05' },
+            meals: [
+              { id: 'm7', type: 'breakfast', time: '08:00', menuText: '통밀 샌드위치, 아메리카노', keywords: ['샌드위치'], rapidInsulin: { dose: 4, time: '07:50' }, exercise: { done: true, type: '산책', minutes: 15 }, postMeal2h: { glucose: 134, time: '10:00' }, memo: '출근길 걷기' },
+              { id: 'm8', type: 'lunch', time: '12:20', menuText: '잡곡밥, 김치찌개, 계란말이', keywords: ['잡곡밥', '김치찌개', '계란말이'], rapidInsulin: { dose: 5, time: '12:10' }, exercise: { done: true, type: '산책', minutes: 25 }, postMeal2h: { glucose: 129, time: '14:30' }, memo: '인슐린 1U 늘리고 산책하니 안정!' },
+              { id: 'm9', type: 'dinner', time: '19:00', menuText: '닭가슴살 샐러드, 고구마 반개', keywords: ['닭가슴살', '샐러드', '고구마'], rapidInsulin: { dose: 3, time: '18:50' }, exercise: { done: true, type: '실내운동', minutes: 20 }, postMeal2h: { glucose: 115, time: '21:05' }, memo: '' }
+            ],
+            bedtime: { longInsulin: { dose: 12, time: '22:20' } }
+          },
+          [d(-2)]: {
+            fasting: { glucose: 91, time: '07:20' },
+            meals: [
+              { id: 'm10', type: 'breakfast', time: '08:10', menuText: '두유, 그릭요거트, 견과류', keywords: ['두유', '요거트'], rapidInsulin: { dose: 2, time: '08:00' }, exercise: { done: false, type: '산책', minutes: 0 }, postMeal2h: { glucose: 109, time: '10:15' }, memo: '' },
+              { id: 'm11', type: 'lunch', time: '12:30', menuText: '토마토 파스타, 샐러드', keywords: ['파스타', '샐러드'], rapidInsulin: { dose: 6, time: '12:20' }, exercise: { done: true, type: '산책', minutes: 30 }, postMeal2h: { glucose: 154, time: '14:35' }, memo: '샐러드 먼저 먹고 걸었더니 덜 오름' },
+              { id: 'm12', type: 'dinner', time: '18:30', menuText: '현미밥, 된장찌개, 시금치나물', keywords: ['현미밥', '된장찌개'], rapidInsulin: { dose: 4, time: '18:20' }, exercise: { done: true, type: '산책', minutes: 20 }, postMeal2h: { glucose: 124, time: '20:30' }, memo: '' }
+            ],
+            bedtime: { longInsulin: { dose: 12, time: '22:30' } }
+          },
+          [d(-1)]: {
+            fasting: { glucose: 92, time: '07:10' },
+            meals: [
+              { id: 'm13', type: 'breakfast', time: '08:00', menuText: '무가당 두유, 계란말이, 방울토마토', keywords: ['두유', '계란말이'], rapidInsulin: { dose: 2, time: '07:50' }, exercise: { done: false, type: '산책', minutes: 0 }, postMeal2h: { glucose: 111, time: '10:10' }, memo: '' },
+              { id: 'm14', type: 'lunch', time: '12:40', menuText: '잡곡밥, 김치찌개, 두부조림', keywords: ['잡곡밥', '김치찌개', '두부'], rapidInsulin: { dose: 5, time: '12:30' }, exercise: { done: true, type: '산책', minutes: 20 }, postMeal2h: { glucose: 132, time: '14:45' }, memo: '' },
+              { id: 'm15', type: 'dinner', time: '18:30', menuText: '닭가슴살 샐러드, 현미밥 반공기', keywords: ['닭가슴살', '샐러드', '현미밥'], rapidInsulin: { dose: 3, time: '18:20' }, exercise: { done: true, type: '요가', minutes: 20 }, postMeal2h: { glucose: 117, time: '20:35' }, memo: '' }
+            ],
+            bedtime: { longInsulin: { dose: 12, time: '22:30' } }
+          }
+        }
+      };
+    }
+
+    /* =========================================================================
+       2. APP STATE, PERSISTENCE & GOOGLE DRIVE SYNC
+    ========================================================================= */
+    let appData = loadData();
+    let activeTab = 'today';
+    let selectedDate = getTodayStr();
+    let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    let calendarSelectedDate = getTodayStr();
+    let analyticsPeriod = 30;
+    let selectedKeyword = '현미밥';
+    let keywordSearchQuery = '';
+    let trendChartInstance = null;
+    let modalDraft = {};
+
+    // Google Drive OAuth token state
+    let googleAccessToken = null;
+    let googleTokenExpiresAt = 0;
+    let driveTokenClient = null;
+    let lastDriveError = '';
+
+    function loadSavedToken() {
+      try {
+        const raw = localStorage.getItem(TOKEN_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.token && parsed.expiresAt && Date.now() < parsed.expiresAt - 60000) {
+          googleAccessToken = parsed.token;
+          googleTokenExpiresAt = parsed.expiresAt;
+        } else {
+          localStorage.removeItem(TOKEN_STORAGE_KEY);
+        }
+      } catch (e) {
+        console.warn('Token load failed:', e);
+      }
+    }
+
+    function saveToken(token, expiresInSec = 3599) {
+      googleAccessToken = token;
+      googleTokenExpiresAt = Date.now() + Number(expiresInSec || 3599) * 1000;
+      try {
+        localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify({
+          token: googleAccessToken,
+          expiresAt: googleTokenExpiresAt
+        }));
+      } catch (e) {
+        console.warn('Token save failed:', e);
+      }
+    }
+
+    function clearSavedToken() {
+      googleAccessToken = null;
+      googleTokenExpiresAt = 0;
+      try {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+      } catch (e) {}
+    }
+
+    function getValidAccessToken() {
+      if (googleAccessToken && Date.now() < googleTokenExpiresAt - 60000) {
+        return googleAccessToken;
+      }
+      if (googleAccessToken) {
+        clearSavedToken();
+      }
+      return null;
+    }
+
+    loadSavedToken();
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.settings && parsed.records) {
+            if (!parsed.driveSync) {
+              parsed.driveSync = { connected: false, clientId: '', email: '', fileId: null, path: DRIVE_FILE_NAME, lastSynced: '' };
+            }
+            if (!parsed.settings.targets) {
+              parsed.settings.targets = { fastingNormalMax: 99, postMealNormalMax: 139 };
+            }
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('LocalStorage load failed:', e);
+      }
+      const init = createInitialData();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(init)); } catch (e) {}
+      return init;
+    }
+
+    function saveData(data, autoSync = true) {
+      data.updatedAt = new Date().toISOString();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {
+        console.warn('LocalStorage save failed:', e);
+      }
+      if (autoSync && data.driveSync && data.driveSync.connected && getValidAccessToken()) {
+        syncWithGoogleDrive(false, true);
+      }
+    }
+
+    function ensureDayRecord(dateStr) {
+      if (!appData.records[dateStr]) {
+        appData.records[dateStr] = { fasting: null, meals: [], bedtime: null };
+      }
+      return appData.records[dateStr];
+    }
+
+    function updateSyncPill(state = 'idle') {
+      const btn = document.getElementById('syncBtn');
+      const icon = document.getElementById('syncIcon');
+      const text = document.getElementById('syncText');
+      if (!btn || !icon || !text) return;
+
+      if (!appData.driveSync || !appData.driveSync.connected) {
+        icon.classList.remove('animate-spin-slow');
+        icon.textContent = '☁️';
+        text.textContent = '연결 안 됨';
+        return;
+      }
+
+      if (state === 'syncing') {
+        icon.textContent = '🔄';
+        icon.classList.add('animate-spin-slow');
+        text.textContent = '동기화 중...';
+      } else if (!getValidAccessToken()) {
+        icon.classList.remove('animate-spin-slow');
+        icon.textContent = '☁️';
+        text.textContent = '탭해서 동기화';
+      } else {
+        icon.classList.remove('animate-spin-slow');
+        icon.textContent = '☁️';
+        text.textContent = '동기화됨';
+      }
+    }
+
+    function triggerDriveSync() {
+      if (!appData.driveSync?.connected && !appData.driveSync?.clientId) {
+        switchTab('settings');
+        showToast('설정에서 구글 드라이브를 연결해 보세요 ☁️');
+        return;
+      }
+      syncWithGoogleDrive(true, false);
+    }
+
+    function connectGoogleDrive(forceConsent = false) {
+      const inputEl = document.getElementById('driveClientIdInput');
+      const clientId = (inputEl ? inputEl.value : appData.driveSync.clientId || '').trim();
+      if (!clientId) {
+        showToast('Google OAuth 클라이언트 ID를 먼저 입력해 주세요!');
+        return;
+      }
+      appData.driveSync.clientId = clientId;
+      saveData(appData, false);
+
+      if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
+        showToast('구글 로그인 스크립트를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.');
+        return;
+      }
+
+      try {
+        driveTokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: DRIVE_SCOPES,
+          hint: appData.driveSync.email || undefined,
+          callback: async (tokenResponse) => {
+            if (tokenResponse.error) {
+              lastDriveError = '구글 로그인 취소 또는 실패: ' + tokenResponse.error;
+              showToast(lastDriveError);
+              renderApp();
+              return;
+            }
+            if (tokenResponse.scope && !tokenResponse.scope.includes('drive.file')) {
+              lastDriveError = '구글 로그인 화면에서 "Google Drive 접근 권한" 체크박스를 꼭 선택해 주세요!';
+              showToast(lastDriveError);
+              renderApp();
+              return;
+            }
+            lastDriveError = '';
+            saveToken(tokenResponse.access_token, tokenResponse.expires_in);
+            appData.driveSync.connected = true;
+
+            try {
+              const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                headers: { Authorization: `Bearer ${googleAccessToken}` }
+              });
+              if (userRes.ok) {
+                const userInfo = await userRes.json();
+                appData.driveSync.email = userInfo.email || '구글 계정';
+              }
+            } catch (e) {
+              console.warn('Userinfo fetch skipped:', e);
+            }
+
+            saveData(appData, false);
+            await syncWithGoogleDrive(true, false);
+            renderApp();
+          }
+        });
+        driveTokenClient.requestAccessToken({
+          prompt: (appData.driveSync.connected && !forceConsent) ? '' : 'consent'
+        });
+      } catch (e) {
+        console.error(e);
+        showToast('OAuth 초기화 중 오류가 발생했어요. 클라이언트 ID를 확인해 주세요.');
+      }
+    }
+
+    function disconnectGoogleDrive() {
+      if (googleAccessToken && typeof google !== 'undefined' && google.accounts?.oauth2) {
+        try { google.accounts.oauth2.revoke(googleAccessToken); } catch (e) {}
+      }
+      clearSavedToken();
+      appData.driveSync.connected = false;
+      appData.driveSync.email = '';
+      appData.driveSync.fileId = null;
+      lastDriveError = '';
+      saveData(appData, false);
+      renderApp();
+      showToast('구글 드라이브 연결을 해제했어요.');
+    }
+
+    async function parseDriveApiError(res, stepName) {
+      let detail = '';
+      try {
+        const errJson = await res.json();
+        detail = errJson?.error?.message || '';
+      } catch (e) {}
+      if (res.status === 401) {
+        clearSavedToken();
+        return '인증이 만료되었어요. 상단 [탭해서 동기화]를 눌러 연장해 주세요. (401)';
+      }
+      if (res.status === 403) {
+        if (detail.toLowerCase().includes('not been used') || detail.toLowerCase().includes('disabled')) {
+          return 'Google Cloud에서 "Google Drive API"가 아직 활성화되지 않았어요! (403)';
+        }
+        return '구글 드라이브 접근 권한이 부족해요. 연결 해제 후 다시 로그인하며 권한을 체크해 주세요. (403)';
+      }
+      return `${stepName} 실패 (${res.status}): ${detail || '알 수 없는 오류'}`;
+    }
+
+    async function findDriveFile(token) {
+      const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error(await parseDriveApiError(res, '파일 검색'));
+      const json = await res.json();
+      return (json.files && json.files.length > 0) ? json.files[0] : null;
+    }
+
+    async function createDriveFile(token, payload) {
+      const metaRes = await fetch('https://www.googleapis.com/drive/v3/files?fields=id,modifiedTime', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: DRIVE_FILE_NAME,
+          mimeType: 'application/json'
+        })
+      });
+      if (!metaRes.ok) throw new Error(await parseDriveApiError(metaRes, '파일 생성'));
+      const created = await metaRes.json();
+      await uploadDriveFile(token, created.id, payload);
+      return created;
+    }
+
+    async function downloadDriveFile(token, fileId) {
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error(await parseDriveApiError(res, '파일 다운로드'));
+      return await res.json();
+    }
+
+    async function uploadDriveFile(token, fileId, payload) {
+      const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(await parseDriveApiError(res, '파일 업로드'));
+      return await res.json();
+    }
+
+    async function syncWithGoogleDrive(pullIfNewer = true, silent = false) {
+      const token = getValidAccessToken();
+      if (!token) {
+        if (!silent) {
+          if (appData.driveSync.clientId) {
+            connectGoogleDrive(false);
+          } else {
+            switchTab('settings');
+            showToast('설정에서 OAuth 클라이언트 ID를 입력하고 연결해 주세요 ☁️');
+          }
+        }
+        return;
+      }
+
+      updateSyncPill('syncing');
+      try {
+        let file = await findDriveFile(token);
+
+        if (!file) {
+          file = await createDriveFile(token, appData);
+          appData.driveSync.fileId = file.id;
+        } else {
+          appData.driveSync.fileId = file.id;
+          const remoteTime = new Date(file.modifiedTime).getTime();
+          const localTime = new Date(appData.updatedAt || 0).getTime();
+
+          if (pullIfNewer && remoteTime > localTime + 2000) {
+            const remoteData = await downloadDriveFile(token, file.id);
+            if (remoteData && remoteData.records && remoteData.settings) {
+              const savedSyncMeta = { ...appData.driveSync };
+              appData = remoteData;
+              appData.driveSync = { ...savedSyncMeta, fileId: file.id };
+            }
+          } else {
+            await uploadDriveFile(token, file.id, appData);
+          }
+        }
+
+        lastDriveError = '';
+        appData.driveSync.lastSynced = `${getTodayStr()} ${getCurrentTimeStr()}`;
+        saveData(appData, false);
+        updateSyncPill('idle');
+        if (!silent) {
+          showToast('구글 드라이브와 동기화되었어요 ☁️✨');
+          renderApp();
+        }
+      } catch (err) {
+        console.error('Drive sync error:', err);
+        lastDriveError = err.message || '동기화 중 오류가 발생했어요.';
+        updateSyncPill('idle');
+        if (!silent) {
+          showToast(lastDriveError);
+          renderApp();
+        }
+      }
+    }
+
+    function copyCurrentOrigin() {
+      const origin = window.location.origin;
+      if (navigator.clipboard && origin) {
+        navigator.clipboard.writeText(origin).then(() => {
+          showToast('현재 앱 주소를 복사했어요! 📋');
+        }).catch(() => {
+          showToast('주소를 직접 드래그해서 복사해 주세요.');
+        });
+      }
+    }
+
+    /* =========================================================================
+       3. GLUCOSE CLASSIFICATION (UPPER-BOUND ONLY + LOW SAFETY)
+    ========================================================================= */
+    function classifyGlucose(value, type = 'postMeal') {
+      if (value === null || value === undefined || value === '') return null;
+      const v = Number(value);
+      const t = appData.settings.targets;
+      const upper = type === 'fasting' ? Number(t.fastingNormalMax) : Number(t.postMealNormalMax);
+
+      if (v < LOW_GLUCOSE_THRESHOLD) {
+        return {
+          status: 'low',
+          label: '저혈당',
+          badgeClass: 'bg-[#D0EBFF] text-[#1864AB] border-[#A5D8FF]',
+          dotColor: '#74C0FC'
+        };
+      }
+      if (v <= upper) {
+        return {
+          status: 'normal',
+          label: '안정 ✨',
+          badgeClass: 'bg-[#D8F3DC] text-[#2D6A4F] border-[#B7E4C7]',
+          dotColor: '#74C69D'
+        };
+      }
+      return {
+        status: 'high',
+        label: '초과',
+        badgeClass: 'bg-[#FFD6D6] text-[#A4243B] border-[#FFB3B3]',
+        dotColor: '#FF8FA3'
+      };
+    }
+
+    function getDaySummary(dateStr) {
+      const rec = appData.records[dateStr];
+      if (!rec) return { fasting: null, totalInsulin: 0, exerciseCount: 0, mealsCount: 0 };
+      let rapidSum = 0;
+      let exCount = 0;
+      (rec.meals || []).forEach(m => {
+        if (m.rapidInsulin?.dose) rapidSum += Number(m.rapidInsulin.dose);
+        if (m.exercise?.done) exCount += 1;
+      });
+      const longDose = rec.bedtime?.longInsulin?.dose ? Number(rec.bedtime.longInsulin.dose) : 0;
+      return {
+        fasting: rec.fasting?.glucose ?? null,
+        totalInsulin: Number((rapidSum + longDose).toFixed(1)),
+        rapidSum: Number(rapidSum.toFixed(1)),
+        longDose,
+        exerciseCount: exCount,
+        mealsCount: (rec.meals || []).length
+      };
+    }
+
+    function getYesterdayLongInsulin(dateStr) {
+      const prev = shiftDate(dateStr, -1);
+      const rec = appData.records[prev];
+      if (rec?.bedtime?.longInsulin?.dose) return rec.bedtime.longInsulin.dose;
+      // Fallback: find most recent recorded long insulin
+      const sortedDates = Object.keys(appData.records).sort().reverse();
+      for (const d of sortedDates) {
+        if (d < dateStr && appData.records[d]?.bedtime?.longInsulin?.dose) {
+          return appData.records[d].bedtime.longInsulin.dose;
+        }
+      }
+      return 12;
+    }
+
+    /* =========================================================================
+       4. UI NAVIGATION, TOAST & MODAL SHELL
+    ========================================================================= */
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('bg-[#FFE5D9]/70', 'text-[#B85C4B]');
+        btn.classList.add('text-[#7D6E63]');
+      });
+      const activeBtn = document.getElementById(`nav-${tab}`);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-[#FFE5D9]/70', 'text-[#B85C4B]');
+        activeBtn.classList.remove('text-[#7D6E63]');
+      }
+      renderApp();
+    }
+
+    function renderApp() {
+      updateSyncPill('idle');
+      const main = document.getElementById('mainContent');
+      if (!main) return;
+      if (activeTab === 'today') renderTodayTab(main);
+      else if (activeTab === 'calendar') renderCalendarTab(main);
+      else if (activeTab === 'analytics') renderAnalyticsTab(main);
+      else if (activeTab === 'settings') renderSettingsTab(main);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      const txt = document.getElementById('toastMsg');
+      if (!el || !txt) return;
+      txt.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function openModal(html) {
+      const overlay = document.getElementById('modalOverlay');
+      const content = document.getElementById('modalContent');
+      content.innerHTML = html;
+      overlay.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modalOverlay');
+      overlay.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function handleOverlayClick(e) {
+      if (e.target.id === 'modalOverlay') closeModal();
+    }
+
+    /* =========================================================================
+       5. TAB 1: TODAY (DAILY TIMELINE)
+    ========================================================================= */
+    function changeSelectedDate(delta) {
+      selectedDate = shiftDate(selectedDate, delta);
+      renderApp();
+    }
+
+    function jumpToToday() {
+      selectedDate = getTodayStr();
+      renderApp();
+    }
+
+    function renderTodayTab(container) {
+      const rec = appData.records[selectedDate] || { fasting: null, meals: [], bedtime: null };
+      const summary = getDaySummary(selectedDate);
+      const isToday = selectedDate === getTodayStr();
+      const fastingClass = classifyGlucose(rec.fasting?.glucose, 'fasting');
+      const yestLong = getYesterdayLongInsulin(selectedDate);
+
+      const mealCardsHtml = ['breakfast', 'lunch', 'dinner'].map(type => {
+        const meta = MEAL_META[type];
+        const meal = (rec.meals || []).find(m => m.type === type);
+
+        if (!meal) {
+          return `
+            <div onclick="openMealModal('${type}')" class="pastel-card p-4 cursor-pointer active:scale-[0.99] transition border-dashed border-2 ${meta.border} hover:bg-[#FFFBF7]">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-10 h-10 rounded-2xl ${meta.bg} flex items-center justify-center text-xl">${meta.icon}</span>
+                  <div>
+                    <div class="font-cute text-base text-[#4A3F35]">${meta.label}</div>
+                    <div class="text-xs text-[#9C8B80]">식사 메뉴·인슐린·운동 기록하기</div>
+                  </div>
+                </div>
+                <span class="px-3 py-1 rounded-full text-xs font-medium ${meta.bg} text-[#6B5A4E]">+ 기록</span>
+              </div>
+            </div>
+          `;
+        }
+
+        const postClass = classifyGlucose(meal.postMeal2h?.glucose, 'postMeal');
+        const expected2h = addHoursToTime(meal.time, 2);
+        const keywordsHtml = (meal.keywords || []).map(k =>
+          `<span class="px-2 py-0.5 rounded-full text-[11px] bg-[#FFF5F0] text-[#B85C4B] border border-[#FCE1D7]">#${escapeHtml(k)}</span>`
+        ).join('');
+
+        return `
+          <div onclick="openMealModal('${type}')" class="pastel-card p-4 cursor-pointer active:scale-[0.99] transition">
+            <div class="flex items-start justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2.5">
+                <span class="w-10 h-10 rounded-2xl ${meta.bg} flex items-center justify-center text-xl shrink-0">${meta.icon}</span>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-cute text-base text-[#4A3F35]">${meta.label}</span>
+                    <span class="text-xs text-[#9C8B80]">${escapeHtml(meal.time || '')}</span>
+                  </div>
+                  <p class="text-sm text-[#4A3F35] mt-0.5 leading-snug">${escapeHtml(meal.menuText || '메뉴 미입력')}</p>
+                </div>
+              </div>
+              <span class="text-xs text-[#B8A79D] shrink-0">수정 ✎</span>
+            </div>
+
+            ${keywordsHtml ? `<div class="flex flex-wrap gap-1 mb-3 pl-12">${keywordsHtml}</div>` : ''}
+
+            <div class="flex flex-wrap items-center gap-1.5 pl-12">
+              ${meal.rapidInsulin?.dose > 0 ? `
+                <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-[#EDE0FF] text-[#6B429B]">
+                  💉 초속형 ${meal.rapidInsulin.dose}U
+                </span>
+              ` : `
+                <span class="px-2.5 py-1 rounded-full text-xs bg-[#F5F2F0] text-[#9C8B80]">
+                  💉 인슐린 0U
+                </span>
+              `}
+
+              ${meal.exercise?.done ? `
+                <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-[#FFE5D9] text-[#A84A32]">
+                  👟 ${escapeHtml(meal.exercise.type || '운동')}${meal.exercise.minutes ? ` ${meal.exercise.minutes}분` : ''}
+                </span>
+              ` : `
+                <span class="px-2.5 py-1 rounded-full text-xs bg-[#F5F2F0] text-[#9C8B80]">
+                  운동 안 함
+                </span>
+              `}
+
+              ${postClass ? `
+                <span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${postClass.badgeClass}">
+                  🩸 식후 ${meal.postMeal2h.glucose} · ${postClass.label}${meal.postMeal2h.time ? ` (${escapeHtml(meal.postMeal2h.time)})` : ''}
+                </span>
+              ` : `
+                <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-[#FFF3B0]/70 text-[#8A5A00] border border-[#FDE68A]">
+                  ⏰ 식후 2시간 예정 ${expected2h}
+                </span>
+              `}
+            </div>
+
+            ${meal.memo ? `<p class="text-xs text-[#7D6E63] mt-2.5 pl-12 bg-[#FFFBF7] rounded-xl px-2.5 py-1.5 border border-[#F6EAE5]">📝 ${escapeHtml(meal.memo)}</p>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="space-y-3.5 animate-pop">
+          <!-- Date Switcher -->
+          <div class="flex items-center justify-between bg-white rounded-full px-3 py-2 border border-[#F6EAE5] shadow-sm">
+            <button onclick="changeSelectedDate(-1)" class="w-8 h-8 rounded-full hover:bg-[#FFF5F0] flex items-center justify-center text-[#7D6E63] active:scale-90 transition">◀</button>
+            <div class="flex items-center gap-2">
+              <span class="font-cute text-base text-[#4A3F35]">${formatDisplayDate(selectedDate)}</span>
+              ${isToday
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFE5D9] text-[#B85C4B]">오늘</span>`
+                : `<button onclick="jumpToToday()" class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#F3EFFE] text-[#6D4C91]">오늘로</button>`
+              }
+            </div>
+            <button onclick="changeSelectedDate(1)" class="w-8 h-8 rounded-full hover:bg-[#FFF5F0] flex items-center justify-center text-[#7D6E63] active:scale-90 transition">▶</button>
+          </div>
+
+          <!-- Daily Summary Strip -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-[#FFF5F0] border border-[#FDE2D8] rounded-2xl p-3 text-center">
+              <div class="text-[11px] text-[#8E6A5E]">공복 혈당</div>
+              <div class="font-cute text-lg text-[#4A3F35] mt-0.5">${summary.fasting !== null ? summary.fasting : '-'} <span class="text-[10px] font-normal">mg/dL</span></div>
+            </div>
+            <div class="bg-[#F3EFFE] border border-[#E6DBFB] rounded-2xl p-3 text-center">
+              <div class="text-[11px] text-[#6D4C91]">총 인슐린</div>
+              <div class="font-cute text-lg text-[#4A3F35] mt-0.5">${summary.totalInsulin} <span class="text-[10px] font-normal">U</span></div>
+            </div>
+            <div class="bg-[#EDF9F1] border border-[#D4F0DE] rounded-2xl p-3 text-center">
+              <div class="text-[11px] text-[#2D6A4F]">식후 운동</div>
+              <div class="font-cute text-lg text-[#4A3F35] mt-0.5">${summary.exerciseCount} <span class="text-[10px] font-normal">회</span></div>
+            </div>
+          </div>
+
+          <!-- 1. Fasting Glucose Card -->
+          <div onclick="openFastingModal()" class="pastel-card p-4 cursor-pointer active:scale-[0.99] transition">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="w-10 h-10 rounded-2xl bg-[#FFF3D6] flex items-center justify-center text-xl">🌅</span>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-cute text-base text-[#4A3F35]">공복 혈당</span>
+                    ${rec.fasting?.time ? `<span class="text-xs text-[#9C8B80]">${escapeHtml(rec.fasting.time)}</span>` : ''}
+                  </div>
+                  ${rec.fasting ? `
+                    <div class="flex items-center gap-2 mt-1">
+                      <span class="font-cute text-xl text-[#4A3F35]">${rec.fasting.glucose} <span class="text-xs font-normal text-[#7D6E63]">mg/dL</span></span>
+                      ${fastingClass ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${fastingClass.badgeClass}">${fastingClass.label}</span>` : ''}
+                    </div>
+                  ` : `<div class="text-xs text-[#9C8B80]">기상 직후 공복 혈당을 기록해요</div>`}
+                </div>
+              </div>
+              <span class="px-3 py-1 rounded-full text-xs font-medium bg-[#FFF3D6] text-[#8C6200]">${rec.fasting ? '수정' : '+ 기록'}</span>
+            </div>
+          </div>
+
+          <!-- 2, 3, 4. Meal Cards -->
+          ${mealCardsHtml}
+
+          <!-- 5. Bedtime Long-Acting Insulin Card -->
+          <div onclick="openBedtimeModal()" class="pastel-card p-4 cursor-pointer active:scale-[0.99] transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-10 h-10 rounded-2xl bg-[#E0F2FE] flex items-center justify-center text-xl">🌙</span>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-cute text-base text-[#4A3F35]">취침 전 지속성 인슐린</span>
+                    ${rec.bedtime?.longInsulin?.time ? `<span class="text-xs text-[#9C8B80]">${escapeHtml(rec.bedtime.longInsulin.time)}</span>` : ''}
+                  </div>
+                  ${rec.bedtime?.longInsulin ? `
+                    <div class="mt-1">
+                      <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#E0F2FE] text-[#0369A1]">
+                        💉 지속성 ${rec.bedtime.longInsulin.dose}U 완료 ✨
+                      </span>
+                    </div>
+                  ` : `<div class="text-xs text-[#9C8B80]">자기 전 투여 용량을 기록해요</div>`}
+                </div>
+              </div>
+              ${!rec.bedtime?.longInsulin ? `
+                <button onclick="event.stopPropagation(); quickApplyYesterdayLong(${yestLong})" class="px-2.5 py-1.5 rounded-full text-[11px] font-medium bg-[#E0F2FE] text-[#0369A1] border border-[#BAE6FD] active:scale-95 transition shrink-0">
+                  어제 ${yestLong}U 불러오기
+                </button>
+              ` : `<span class="text-xs text-[#B8A79D]">수정 ✎</span>`}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function quickApplyYesterdayLong(dose) {
+      const rec = ensureDayRecord(selectedDate);
+      rec.bedtime = {
+        longInsulin: { dose: Number(dose), time: getCurrentTimeStr() }
+      };
+      saveData(appData);
+      renderApp();
+      showToast(`지속성 인슐린 ${dose}U가 기록되었어요 🌙`);
+    }
+
+    /* =========================================================================
+       6. MODALS (FASTING, MEAL WITH EDITABLE POST-MEAL TIME, BEDTIME)
+    ========================================================================= */
+    function openFastingModal() {
+      const rec = appData.records[selectedDate];
+      const existing = rec?.fasting;
+      const val = existing?.glucose ?? '';
+      const time = existing?.time || getCurrentTimeStr();
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-cute text-lg text-[#4A3F35] flex items-center gap-2">🌅 공복 혈당 기록</h2>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#F5EFEA] text-[#7D6E63] flex items-center justify-center">✕</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-[#7D6E63] mb-1">혈당 수치 (mg/dL)</label>
+              <input id="fastingValInput" type="number" inputmode="numeric" value="${val}" placeholder="예: 95"
+                class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-[#EADCD5] text-lg font-cute text-[#4A3F35] focus:outline-none focus:border-[#FFB5A7]" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#7D6E63] mb-1">측정 시간</label>
+              <input id="fastingTimeInput" type="time" value="${escapeHtml(time)}"
+                class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-[#EADCD5] text-sm text-[#4A3F35] focus:outline-none focus:border-[#FFB5A7]" />
+            </div>
+          </div>
+
+          <p class="text-[11px] text-[#8E7C72]">💡 현재 공복 목표 상한선은 <b>${appData.settings.targets.fastingNormalMax} mg/dL</b> 이하입니다.</p>
+
+          <div class="flex gap-2 pt-2">
+            ${existing ? `<button onclick="deleteFasting()" class="px-4 py-3 rounded-2xl bg-[#FFE5E5] text-[#A4243B] text-sm font-medium">삭제</button>` : ''}
+            <button onclick="saveFasting()" class="flex-1 py-3 rounded-2xl bg-[#FFB5A7] text-white font-cute text-base shadow-sm active:scale-95 transition">저장하기 ✨</button>
+          </div>
+        </div>
+      `);
+      setTimeout(() => document.getElementById('fastingValInput')?.focus(), 100);
+    }
+
+    function saveFasting() {
+      const val = document.getElementById('fastingValInput')?.value;
+      const time = document.getElementById('fastingTimeInput')?.value || getCurrentTimeStr();
+      if (!val || Number(val) <= 0) {
+        showToast('공복 혈당 수치를 입력해 주세요!');
+        return;
+      }
+      const rec = ensureDayRecord(selectedDate);
+      rec.fasting = { glucose: Number(val), time };
+      saveData(appData);
+      closeModal();
+      renderApp();
+      showToast('공복 혈당이 저장되었어요 🌅');
+    }
+
+    function deleteFasting() {
+      const rec = appData.records[selectedDate];
+      if (rec) rec.fasting = null;
+      saveData(appData);
+      closeModal();
+      renderApp();
+      showToast('공복 혈당 기록을 삭제했어요.');
+    }
+
+    function openMealModal(type) {
+      const meta = MEAL_META[type];
+      const rec = appData.records[selectedDate];
+      const existing = (rec?.meals || []).find(m => m.type === type);
+
+      const defaultMealTime = existing?.time || getCurrentTimeStr();
+      const defaultPostTime = existing?.postMeal2h?.time
+        ? existing.postMeal2h.time
+        : (existing ? getCurrentTimeStr() : addHoursToTime(defaultMealTime, 2));
+
+      modalDraft = {
+        type,
+        id: existing?.id || ('m_' + Date.now()),
+        time: defaultMealTime,
+        menuText: existing?.menuText || '',
+        keywords: [...(existing?.keywords || [])],
+        rapidDose: existing?.rapidInsulin?.dose ?? 0,
+        exerciseDone: existing?.exercise?.done ?? false,
+        exerciseType: existing?.exercise?.type || '산책',
+        exerciseMinutes: existing?.exercise?.minutes ?? 20,
+        postGlucose: existing?.postMeal2h?.glucose ?? '',
+        postTime: defaultPostTime,
+        memo: existing?.memo || '',
+        isEdit: Boolean(existing)
+      };
+
+      renderMealModalBody();
+    }
+
+    function renderMealModalBody() {
+      const meta = MEAL_META[modalDraft.type];
+      const favs = appData.settings.favoriteKeywords || [];
+
+      const favChipsHtml = favs.map(kw => {
+        const active = modalDraft.keywords.includes(kw);
+        return `
+          <button type="button" onclick="toggleDraftKeyword('${escapeHtml(kw)}')"
+            class="px-2.5 py-1 rounded-full text-xs transition border ${active ? 'bg-[#FFB5A7] text-white border-[#FFB5A7] font-semibold' : 'bg-white text-[#7D6E63] border-[#EADCD5]'}">
+            #${escapeHtml(kw)}
+          </button>
+        `;
+      }).join('');
+
+      const customSelectedHtml = modalDraft.keywords
+        .filter(k => !favs.includes(k))
+        .map(kw => `
+          <button type="button" onclick="toggleDraftKeyword('${escapeHtml(kw)}')"
+            class="px-2.5 py-1 rounded-full text-xs bg-[#CDB4DB] text-white border border-[#CDB4DB] font-semibold">
+            #${escapeHtml(kw)} ✕
+          </button>
+        `).join('');
+
+      const exerciseChipsHtml = EXERCISE_TYPES.map(et => {
+        const active = modalDraft.exerciseType === et;
+        return `
+          <button type="button" onclick="setDraftExerciseType('${et}')"
+            class="px-2.5 py-1 rounded-full text-xs transition border ${active ? 'bg-[#FFE5D9] text-[#A84A32] border-[#FFB5A7] font-semibold' : 'bg-white text-[#7D6E63] border-[#EADCD5]'}">
+            ${et}
+          </button>
+        `;
+      }).join('');
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-cute text-lg text-[#4A3F35] flex items-center gap-2">${meta.icon} ${meta.label} 기록</h2>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#F5EFEA] text-[#7D6E63] flex items-center justify-center">✕</button>
+          </div>
+
+          <!-- Meal Time & Menu -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-xs font-medium text-[#7D6E63]">식사 시간</label>
+              <input id="mealTimeInput" type="time" value="${escapeHtml(modalDraft.time)}"
+                onchange="modalDraft.time = this.value"
+                class="px-3 py-1.5 rounded-xl bg-white border border-[#EADCD5] text-sm text-[#4A3F35]" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-[#7D6E63] mb-1">식사 메뉴 (자유 입력)</label>
+              <input id="mealMenuInput" type="text" value="${escapeHtml(modalDraft.menuText)}"
+                oninput="modalDraft.menuText = this.value"
+                placeholder="예: 현미밥 반공기, 된장찌개, 계란말이"
+                class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-[#EADCD5] text-sm text-[#4A3F35] focus:outline-none focus:border-[#FFB5A7]" />
+            </div>
+
+            <!-- Keyword Chips -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-medium text-[#7D6E63]">분석용 키워드 선택</label>
+                <button type="button" onclick="autoExtractKeywords()" class="text-[11px] text-[#B85C4B] underline">메뉴에서 자동 추출</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5 mb-2">
+                ${favChipsHtml}
+                ${customSelectedHtml}
+              </div>
+              <div class="flex gap-1.5">
+                <input id="customKwInput" type="text" placeholder="직접 키워드 추가 (예: 비빔밥)"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault(); addCustomDraftKeyword();}"
+                  class="flex-1 px-3 py-1.5 rounded-xl bg-white border border-[#EADCD5] text-xs focus:outline-none focus:border-[#CDB4DB]" />
+                <button type="button" onclick="addCustomDraftKeyword()" class="px-3 py-1.5 rounded-xl bg-[#F3EFFE] text-[#6D4C91] text-xs font-medium">추가</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rapid Insulin -->
+          <div class="p-3.5 rounded-2xl bg-[#F8F4FF] border border-[#EAE0FA]">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[#6B429B]">💉 식전 초속형 인슐린</span>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="adjustRapidDose(-0.5)" class="w-8 h-8 rounded-full bg-white border border-[#DECFF7] text-[#6B429B] font-bold active:scale-90">-</button>
+                <input id="mealRapidInput" type="number" step="0.5" min="0" value="${modalDraft.rapidDose}"
+                  onchange="modalDraft.rapidDose = Math.max(0, Number(this.value) || 0)"
+                  class="w-14 text-center py-1 rounded-xl bg-white border border-[#DECFF7] font-cute text-base text-[#4A3F35]" />
+                <span class="text-xs text-[#6B429B]">U</span>
+                <button type="button" onclick="adjustRapidDose(0.5)" class="w-8 h-8 rounded-full bg-white border border-[#DECFF7] text-[#6B429B] font-bold active:scale-90">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Post-Meal Exercise -->
+          <div class="p-3.5 rounded-2xl bg-[#FFF6F2] border border-[#FDE2D8] space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[#A84A32]">👟 식후 운동 여부</span>
+              <div class="flex bg-white rounded-full p-0.5 border border-[#F6D5C8]">
+                <button type="button" onclick="setDraftExerciseDone(false)"
+                  class="px-3 py-1 rounded-full text-xs transition ${!modalDraft.exerciseDone ? 'bg-[#EADCD5] text-[#4A3F35] font-semibold' : 'text-[#9C8B80]'}">안 함</button>
+                <button type="button" onclick="setDraftExerciseDone(true)"
+                  class="px-3 py-1 rounded-full text-xs transition ${modalDraft.exerciseDone ? 'bg-[#FFB5A7] text-white font-semibold' : 'text-[#9C8B80]'}">운동 함</button>
+              </div>
+            </div>
+
+            ${modalDraft.exerciseDone ? `
+              <div class="space-y-2 pt-1">
+                <div class="flex flex-wrap gap-1.5">${exerciseChipsHtml}</div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs text-[#7D6E63]">운동 시간</span>
+                  <div class="flex items-center gap-1.5">
+                    <input id="mealExMinInput" type="number" min="0" value="${modalDraft.exerciseMinutes}"
+                      onchange="modalDraft.exerciseMinutes = Math.max(0, Number(this.value) || 0)"
+                      class="w-16 text-center py-1 rounded-xl bg-white border border-[#F6D5C8] text-sm font-semibold text-[#4A3F35]" />
+                    <span class="text-xs text-[#7D6E63]">분</span>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Post-Meal 2h Glucose & Editable Time -->
+          <div class="p-3.5 rounded-2xl bg-[#F0FAF4] border border-[#D3F0DE] space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[#2D6A4F]">🩸 식후 2시간 혈당 (선택)</span>
+              <div class="flex gap-1">
+                <button type="button" onclick="setPostTimeNow()" class="px-2 py-0.5 rounded-full text-[11px] bg-white border border-[#B7E4C7] text-[#2D6A4F] active:scale-95">지금 시간</button>
+                <button type="button" onclick="setPostTimePlus2h()" class="px-2 py-0.5 rounded-full text-[11px] bg-white border border-[#B7E4C7] text-[#2D6A4F] active:scale-95">식사+2시간</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] text-[#52796F] mb-1">혈당 수치 (mg/dL)</label>
+                <input id="mealPostValInput" type="number" inputmode="numeric" value="${modalDraft.postGlucose}"
+                  oninput="modalDraft.postGlucose = this.value"
+                  placeholder="나중에 입력 가능"
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-[#B7E4C7] font-cute text-base text-[#4A3F35] focus:outline-none focus:border-[#52B788]" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-[#52796F] mb-1">실제 측정 시간</label>
+                <input id="mealPostTimeInput" type="time" value="${escapeHtml(modalDraft.postTime)}"
+                  onchange="modalDraft.postTime = this.value"
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-[#B7E4C7] text-sm text-[#4A3F35] focus:outline-none focus:border-[#52B788]" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Memo -->
+          <div>
+            <label class="block text-xs font-medium text-[#7D6E63] mb-1">간단 메모 (선택)</label>
+            <input id="mealMemoInput" type="text" value="${escapeHtml(modalDraft.memo)}"
+              oninput="modalDraft.memo = this.value"
+              placeholder="컨디션, 특이사항 등"
+              class="w-full px-3.5 py-2 rounded-2xl bg-white border border-[#EADCD5] text-xs text-[#4A3F35] focus:outline-none focus:border-[#FFB5A7]" />
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex gap-2 pt-1">
+            ${modalDraft.isEdit ? `<button type="button" onclick="deleteMeal('${modalDraft.type}')" class="px-4 py-3 rounded-2xl bg-[#FFE5E5] text-[#A4243B] text-sm font-medium">삭제</button>` : ''}
+            <button type="button" onclick="saveMeal()" class="flex-1 py-3 rounded-2xl bg-[#FFB5A7] text-white font-cute text-base shadow-sm active:scale-95 transition">저장하기 ✨</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function syncDraftInputsBeforeRerender() {
+      const t = document.getElementById('mealTimeInput');
+      const m = document.getElementById('mealMenuInput');
+      const r = document.getElementById('mealRapidInput');
+      const ex = document.getElementById('mealExMinInput');
+      const pv = document.getElementById('mealPostValInput');
+      const pt = document.getElementById('mealPostTimeInput');
+      const mm = document.getElementById('mealMemoInput');
+      if (t) modalDraft.time = t.value;
+      if (m) modalDraft.menuText = m.value;
+      if (r) modalDraft.rapidDose = Math.max(0, Number(r.value) || 0);
+      if (ex) modalDraft.exerciseMinutes = Math.max(0, Number(ex.value) || 0);
+      if (pv) modalDraft.postGlucose = pv.value;
+      if (pt) modalDraft.postTime = pt.value;
+      if (mm) modalDraft.memo = mm.value;
+    }
+
+    function toggleDraftKeyword(kw) {
+      syncDraftInputsBeforeRerender();
+      if (modalDraft.keywords.includes(kw)) {
+        modalDraft.keywords = modalDraft.keywords.filter(k => k !== kw);
+      } else {
+        modalDraft.keywords.push(kw);
+      }
+      renderMealModalBody();
+    }
+
+    function addCustomDraftKeyword() {
+      syncDraftInputsBeforeRerender();
+      const input = document.getElementById('customKwInput');
+      const val = (input?.value || '').trim().replace(/^#/, '');
+      if (!val) return;
+      if (!modalDraft.keywords.includes(val)) modalDraft.keywords.push(val);
+      renderMealModalBody();
+    }
+
+    function autoExtractKeywords() {
+      syncDraftInputsBeforeRerender();
+      const text = (modalDraft.menuText || '').trim();
+      if (!text) {
+        showToast('먼저 식사 메뉴를 입력해 주세요!');
+        return;
+      }
+      const tokens = text.split(/[,/+·\n]+/).map(s => s.trim().split(/\s+/)[0]).filter(s => s.length >= 2);
+      tokens.forEach(tok => {
+        if (!modalDraft.keywords.includes(tok)) modalDraft.keywords.push(tok);
+      });
+      renderMealModalBody();
+      showToast('메뉴에서 키워드를 추출했어요 ✨');
+    }
+
+    function adjustRapidDose(delta) {
+      syncDraftInputsBeforeRerender();
+      modalDraft.rapidDose = Math.max(0, Number((Number(modalDraft.rapidDose) + delta).toFixed(1)));
+      renderMealModalBody();
+    }
+
+    function setDraftExerciseDone(done) {
+      syncDraftInputsBeforeRerender();
+      modalDraft.exerciseDone = done;
+      if (done && !modalDraft.exerciseMinutes) modalDraft.exerciseMinutes = 20;
+      renderMealModalBody();
+    }
+
+    function setDraftExerciseType(et) {
+      syncDraftInputsBeforeRerender();
+      modalDraft.exerciseType = et;
+      renderMealModalBody();
+    }
+
+    function setPostTimeNow() {
+      const nowStr = getCurrentTimeStr();
+      modalDraft.postTime = nowStr;
+      const el = document.getElementById('mealPostTimeInput');
+      if (el) el.value = nowStr;
+    }
+
+    function setPostTimePlus2h() {
+      const mealTimeEl = document.getElementById('mealTimeInput');
+      const baseTime = mealTimeEl?.value || modalDraft.time || getCurrentTimeStr();
+      const targetTime = addHoursToTime(baseTime, 2);
+      modalDraft.postTime = targetTime;
+      const el = document.getElementById('mealPostTimeInput');
+      if (el) el.value = targetTime;
+    }
+
+    function saveMeal() {
+      syncDraftInputsBeforeRerender();
+      const rec = ensureDayRecord(selectedDate);
+      const postVal = String(modalDraft.postGlucose || '').trim();
+      const hasPost = postVal !== '' && Number(postVal) > 0;
+
+      const mealObj = {
+        id: modalDraft.id,
+        type: modalDraft.type,
+        time: modalDraft.time || getCurrentTimeStr(),
+        menuText: (modalDraft.menuText || '').trim(),
+        keywords: modalDraft.keywords,
+        rapidInsulin: {
+          dose: Number(modalDraft.rapidDose) || 0,
+          time: modalDraft.time || getCurrentTimeStr()
+        },
+        exercise: {
+          done: Boolean(modalDraft.exerciseDone),
+          type: modalDraft.exerciseType || '산책',
+          minutes: modalDraft.exerciseDone ? (Number(modalDraft.exerciseMinutes) || 0) : 0
+        },
+        postMeal2h: hasPost ? {
+          glucose: Number(postVal),
+          time: modalDraft.postTime || getCurrentTimeStr()
+        } : null,
+        memo: (modalDraft.memo || '').trim()
+      };
+
+      const idx = rec.meals.findIndex(m => m.type === modalDraft.type);
+      if (idx >= 0) rec.meals[idx] = mealObj;
+      else rec.meals.push(mealObj);
+
+      saveData(appData);
+      closeModal();
+      renderApp();
+      showToast(`${MEAL_META[modalDraft.type].label} 기록이 저장되었어요! 🍓`);
+    }
+
+    function deleteMeal(type) {
+      const rec = appData.records[selectedDate];
+      if (rec) rec.meals = (rec.meals || []).filter(m => m.type !== type);
+      saveData(appData);
+      closeModal();
+      renderApp();
+      showToast('식사 기록을 삭제했어요.');
+    }
+
+    function openBedtimeModal() {
+      const rec = appData.records[selectedDate];
+      const existing = rec?.bedtime?.longInsulin;
+      const yest = getYesterdayLongInsulin(selectedDate);
+      const dose = existing?.dose ?? yest;
+      const time = existing?.time || getCurrentTimeStr();
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-cute text-lg text-[#4A3F35] flex items-center gap-2">🌙 취침 전 지속성 인슐린</h2>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#F5EFEA] text-[#7D6E63] flex items-center justify-center">✕</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-[#7D6E63] mb-1">투여 용량 (Unit)</label>
+              <input id="bedDoseInput" type="number" step="0.5" min="0" value="${dose}"
+                class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-[#BAE6FD] text-lg font-cute text-[#4A3F35] focus:outline-none focus:border-[#7DD3FC]" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#7D6E63] mb-1">투여 시간</label>
+              <input id="bedTimeInput" type="time" value="${escapeHtml(time)}"
+                class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-[#BAE6FD] text-sm text-[#4A3F35] focus:outline-none focus:border-[#7DD3FC]" />
+            </div>
+          </div>
+
+          <div class="flex gap-2 pt-2">
+            ${existing ? `<button onclick="deleteBedtime()" class="px-4 py-3 rounded-2xl bg-[#FFE5E5] text-[#A4243B] text-sm font-medium">삭제</button>` : ''}
+            <button onclick="saveBedtime()" class="flex-1 py-3 rounded-2xl bg-[#7DD3FC] text-[#0C4A6E] font-cute text-base shadow-sm active:scale-95 transition">저장하기 🌙</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveBedtime() {
+      const dose = document.getElementById('bedDoseInput')?.value;
+      const time = document.getElementById('bedTimeInput')?.value || getCurrentTimeStr();
+      if (dose === '' || Number(dose) < 0) {
+        showToast('인슐린 용량을 입력해 주세요!');
+        return;
+      }
+      const rec = ensureDayRecord(selectedDate);
+      rec.bedtime = { longInsulin: { dose: Number(dose), time } };
+      saveData(appData);
+      closeModal();
+      renderApp();
+      showToast('취침 전 인슐린이 저장되었어요 🌙');
+    }
+
+    function deleteBedtime() {
+      const rec = appData.records[selectedDate];
+      if (rec) rec.bedtime = null;
+      saveData(appData);
+      closeModal();
+      renderApp();
+      showToast('취침 전 기록을 삭제했어요.');
+    }
+
+    /* =========================================================================
+       7. TAB 2: CALENDAR
+    ========================================================================= */
+    function changeCalendarMonth(delta) {
+      calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + delta, 1);
+      renderApp();
+    }
+
+    function selectCalendarDate(dateStr) {
+      calendarSelectedDate = dateStr;
+      renderApp();
+    }
+
+    function jumpToDateInTodayTab(dateStr) {
+      selectedDate = dateStr;
+      switchTab('today');
+    }
+
+    function renderCalendarTab(container) {
+      const y = calendarMonth.getFullYear();
+      const m = calendarMonth.getMonth();
+      const firstDay = new Date(y, m, 1).getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const todayStr = getTodayStr();
+
+      let cellsHtml = '';
+      for (let i = 0; i < firstDay; i++) {
+        cellsHtml += `<div class="h-14"></div>`;
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const rec = appData.records[dateStr];
+        const isSelected = dateStr === calendarSelectedDate;
+        const isToday = dateStr === todayStr;
+
+        const dots = [];
+        let hasExercise = false;
+        if (rec?.fasting?.glucose) {
+          const c = classifyGlucose(rec.fasting.glucose, 'fasting');
+          if (c) dots.push(c.dotColor);
+        }
+        (rec?.meals || []).forEach(meal => {
+          if (meal.exercise?.done) hasExercise = true;
+          if (meal.postMeal2h?.glucose) {
+            const c = classifyGlucose(meal.postMeal2h.glucose, 'postMeal');
+            if (c) dots.push(c.dotColor);
+          }
+        });
+
+        cellsHtml += `
+          <button onclick="selectCalendarDate('${dateStr}')"
+            class="h-14 rounded-2xl flex flex-col items-center justify-start pt-1.5 transition border ${isSelected ? 'bg-[#FFE5D9]/60 border-[#FFB5A7] font-bold' : isToday ? 'bg-[#F3EFFE]/60 border-[#CDB4DB]' : 'border-transparent hover:bg-[#FFF5F0]'}">
+            <span class="text-xs ${isSelected ? 'text-[#A84A32]' : 'text-[#4A3F35]'}">${day}</span>
+            <div class="flex items-center gap-0.5 mt-1 flex-wrap justify-center max-w-[34px]">
+              ${dots.slice(0, 4).map(color => `<span class="w-1.5 h-1.5 rounded-full" style="background:${color}"></span>`).join('')}
+            </div>
+            ${hasExercise ? `<span class="text-[9px] leading-none mt-0.5">👟</span>` : ''}
+          </button>
+        `;
+      }
+
+      const selRec = appData.records[calendarSelectedDate];
+      const selSummary = getDaySummary(calendarSelectedDate);
+
+      let detailHtml = `<p class="text-xs text-[#9C8B80] text-center py-4">이 날짜에는 아직 기록이 없어요.</p>`;
+      if (selRec && (selRec.fasting || (selRec.meals && selRec.meals.length > 0) || selRec.bedtime)) {
+        const fClass = classifyGlucose(selRec.fasting?.glucose, 'fasting');
+        const mealsDetail = (selRec.meals || []).map(meal => {
+          const meta = MEAL_META[meal.type] || MEAL_META.lunch;
+          const pClass = classifyGlucose(meal.postMeal2h?.glucose, 'postMeal');
+          return `
+            <div class="p-2.5 rounded-2xl bg-[#FFFDF9] border border-[#F6EAE5] text-xs space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-[#4A3F35]">${meta.icon} ${meta.label} <span class="font-normal text-[#9C8B80]">${escapeHtml(meal.time || '')}</span></span>
+                ${pClass ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${pClass.badgeClass}">식후 ${meal.postMeal2h.glucose}${meal.postMeal2h.time ? ` (${escapeHtml(meal.postMeal2h.time)})` : ''}</span>` : `<span class="text-[10px] text-[#9C8B80]">식후 미기록</span>`}
+              </div>
+              <p class="text-[#6B5A4E]">${escapeHtml(meal.menuText || '-')}</p>
+              <div class="flex gap-1.5 text-[10px] text-[#7D6E63]">
+                <span>💉 초속형 ${meal.rapidInsulin?.dose || 0}U</span>
+                <span>·</span>
+                <span>${meal.exercise?.done ? `👟 ${escapeHtml(meal.exercise.type)} ${meal.exercise.minutes || 0}분` : '운동 안 함'}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        detailHtml = `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs bg-[#FFF9F2] px-3 py-2 rounded-xl border border-[#FDE8D0]">
+              <span>🌅 공복 혈당</span>
+              ${selRec.fasting ? `<span class="font-semibold ${fClass?.status === 'high' ? 'text-[#A4243B]' : 'text-[#2D6A4F]'}">${selRec.fasting.glucose} mg/dL (${escapeHtml(selRec.fasting.time || '')})</span>` : `<span class="text-[#9C8B80]">미기록</span>`}
+            </div>
+            ${mealsDetail}
+            <div class="flex items-center justify-between text-xs bg-[#F0F9FF] px-3 py-2 rounded-xl border border-[#D8EEFE]">
+              <span>🌙 지속성 인슐린</span>
+              ${selRec.bedtime?.longInsulin ? `<span class="font-semibold text-[#0369A1]">${selRec.bedtime.longInsulin.dose}U (${escapeHtml(selRec.bedtime.longInsulin.time || '')})</span>` : `<span class="text-[#9C8B80]">미기록</span>`}
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="space-y-4 animate-pop">
+          <div class="pastel-card p-4">
+            <div class="flex items-center justify-between mb-3">
+              <button onclick="changeCalendarMonth(-1)" class="w-8 h-8 rounded-full hover:bg-[#FFF5F0] text-[#7D6E63]">◀</button>
+              <h2 class="font-cute text-lg text-[#4A3F35]">${y}년 ${m + 1}월</h2>
+              <button onclick="changeCalendarMonth(1)" class="w-8 h-8 rounded-full hover:bg-[#FFF5F0] text-[#7D6E63]">▶</button>
+            </div>
+
+            <div class="grid grid-cols-7 text-center text-[11px] text-[#9C8B80] mb-1.5">
+              <span class="text-[#D97777]">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="text-[#6B9BD2]">토</span>
+            </div>
+
+            <div class="grid grid-cols-7 gap-1">${cellsHtml}</div>
+
+            <div class="flex items-center justify-center gap-3 mt-3 pt-2.5 border-t border-[#F6EAE5] text-[10px] text-[#7D6E63]">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#74C69D]"></span>안정</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#FF8FA3]"></span>초과</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#74C0FC]"></span>저혈당</span>
+              <span>👟 운동</span>
+            </div>
+          </div>
+
+          <!-- Selected Day Detail -->
+          <div class="pastel-card p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-cute text-base text-[#4A3F35]">${formatDisplayDate(calendarSelectedDate)}</h3>
+                <p class="text-[11px] text-[#9C8B80]">총 인슐린 ${selSummary.totalInsulin}U · 운동 ${selSummary.exerciseCount}회</p>
+              </div>
+              <button onclick="jumpToDateInTodayTab('${calendarSelectedDate}')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-[#FFE5D9] text-[#A84A32] active:scale-95 transition">
+                기록/수정 ✎
+              </button>
+            </div>
+            ${detailHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       8. TAB 3: ANALYTICS (TREND CHART, EXERCISE EFFECT, KEYWORD REPORT)
+    ========================================================================= */
+    function setAnalyticsPeriod(days) {
+      analyticsPeriod = days;
+      renderApp();
+    }
+
+    function selectAnalyticsKeyword(kw) {
+      selectedKeyword = kw;
+      renderApp();
+    }
+
+    function onKeywordSearchInput(val) {
+      keywordSearchQuery = val;
+      const trimmed = val.trim();
+      if (trimmed) selectedKeyword = trimmed;
+      renderApp();
+    }
+
+    function getRecordsInPeriod(days) {
+      const today = getTodayStr();
+      const cutoff = shiftDate(today, -(days - 1));
+      return Object.keys(appData.records)
+        .filter(d => d >= cutoff && d <= today)
+        .sort()
+        .map(date => ({ date, ...appData.records[date] }));
+    }
+
+    function renderAnalyticsTab(container) {
+      const periodRecords = getRecordsInPeriod(analyticsPeriod);
+      const allMeals = [];
+      periodRecords.forEach(day => {
+        (day.meals || []).forEach(m => {
+          if (m.postMeal2h?.glucose) {
+            allMeals.push({ ...m, date: day.date });
+          }
+        });
+      });
+
+      // Exercise effect
+      const exDoneMeals = allMeals.filter(m => m.exercise?.done);
+      const exNoneMeals = allMeals.filter(m => !m.exercise?.done);
+      const avgExDone = exDoneMeals.length ? Math.round(exDoneMeals.reduce((s, m) => s + Number(m.postMeal2h.glucose), 0) / exDoneMeals.length) : null;
+      const avgExNone = exNoneMeals.length ? Math.round(exNoneMeals.reduce((s, m) => s + Number(m.postMeal2h.glucose), 0) / exNoneMeals.length) : null;
+      const exDiff = (avgExDone !== null && avgExNone !== null) ? (avgExNone - avgExDone) : null;
+
+      // Keyword aggregation
+      const kwMap = {};
+      allMeals.forEach(m => {
+        const kws = new Set(m.keywords || []);
+        kws.forEach(kw => {
+          if (!kwMap[kw]) kwMap[kw] = [];
+          kwMap[kw].push(m);
+        });
+      });
+
+      const kwStats = Object.entries(kwMap)
+        .map(([kw, list]) => {
+          const avg = Math.round(list.reduce((s, m) => s + Number(m.postMeal2h.glucose), 0) / list.length);
+          return { kw, count: list.length, avg };
+        })
+        .filter(item => item.count >= 2);
+
+      const postTarget = Number(appData.settings.targets.postMealNormalMax);
+      const safeMenus = kwStats.filter(k => k.avg <= postTarget).sort((a, b) => a.avg - b.avg).slice(0, 5);
+      const cautionMenus = kwStats.filter(k => k.avg > postTarget).sort((a, b) => b.avg - a.avg).slice(0, 5);
+
+      // Selected keyword matching (matches tags OR menuText)
+      const queryKw = (selectedKeyword || '').trim();
+      const matchedMeals = queryKw
+        ? allMeals.filter(m =>
+            (m.keywords || []).some(k => k.includes(queryKw)) ||
+            (m.menuText || '').includes(queryKw)
+          ).reverse()
+        : [];
+
+      let kwReportHtml = `<p class="text-xs text-[#9C8B80] text-center py-4">키워드를 선택하거나 검색하면 식후 혈당 반응을 분석해 드려요.</p>`;
+      if (queryKw && matchedMeals.length > 0) {
+        const vals = matchedMeals.map(m => Number(m.postMeal2h.glucose));
+        const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+        const min = Math.min(...vals);
+        const max = Math.max(...vals);
+        const inTarget = vals.filter(v => v >= LOW_GLUCOSE_THRESHOLD && v <= postTarget).length;
+        const rate = Math.round((inTarget / vals.length) * 100);
+
+        const rowsHtml = matchedMeals.map(m => {
+          const c = classifyGlucose(m.postMeal2h.glucose, 'postMeal');
+          return `
+            <div class="flex items-center justify-between gap-2 py-2 border-b border-[#F6EAE5] last:border-0 text-xs">
+              <div class="min-w-0">
+                <div class="text-[11px] text-[#9C8B80]">${m.date.slice(5)} · ${MEAL_META[m.type]?.label || ''}</div>
+                <div class="text-[#4A3F35] truncate">${escapeHtml(m.menuText)}</div>
+                <div class="flex gap-1.5 mt-0.5 text-[10px]">
+                  <span class="text-[#6B429B]">💉 ${m.rapidInsulin?.dose || 0}U</span>
+                  <span class="${m.exercise?.done ? 'text-[#A84A32]' : 'text-[#9C8B80]'}">${m.exercise?.done ? `👟 ${escapeHtml(m.exercise.type)} ${m.exercise.minutes || 0}분` : '운동 X'}</span>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="px-2 py-0.5 rounded-full text-xs font-semibold border ${c?.badgeClass || ''}">${m.postMeal2h.glucose}</span>
+                ${m.postMeal2h.time ? `<div class="text-[10px] text-[#9C8B80] mt-0.5">${escapeHtml(m.postMeal2h.time)}</div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        kwReportHtml = `
+          <div class="space-y-3">
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-[#FFF5F0] rounded-2xl p-2.5">
+                <div class="text-[10px] text-[#8E6A5E]">평균 식후</div>
+                <div class="font-cute text-lg text-[#4A3F35]">${avg}</div>
+              </div>
+              <div class="bg-[#F3EFFE] rounded-2xl p-2.5">
+                <div class="text-[10px] text-[#6D4C91]">최저 ~ 최고</div>
+                <div class="font-cute text-sm text-[#4A3F35] mt-1">${min} ~ ${max}</div>
+              </div>
+              <div class="bg-[#EDF9F1] rounded-2xl p-2.5">
+                <div class="text-[10px] text-[#2D6A4F]">목표 달성률</div>
+                <div class="font-cute text-lg text-[#2D6A4F]">${rate}%</div>
+              </div>
+            </div>
+            <div>
+              <div class="text-[11px] font-medium text-[#7D6E63] mb-1">인슐린·운동 조건별 비교 (${matchedMeals.length}건)</div>
+              <div class="max-h-56 overflow-y-auto pr-1">${rowsHtml}</div>
+            </div>
+          </div>
+        `;
+      } else if (queryKw) {
+        kwReportHtml = `<p class="text-xs text-[#9C8B80] text-center py-4">최근 ${analyticsPeriod}일간 '${escapeHtml(queryKw)}' 식후 혈당 기록이 없어요.</p>`;
+      }
+
+      const quickKeywords = Array.from(new Set([...Object.keys(kwMap), ...(appData.settings.favoriteKeywords || [])])).slice(0, 12);
+
+      container.innerHTML = `
+        <div class="space-y-4 animate-pop">
+          <!-- Period Filter -->
+          <div class="flex items-center justify-between">
+            <h2 class="font-cute text-lg text-[#4A3F35]">📊 혈당 & 메뉴 분석</h2>
+            <div class="flex bg-white rounded-full p-1 border border-[#F6EAE5]">
+              ${[7, 30, 90].map(d => `
+                <button onclick="setAnalyticsPeriod(${d})"
+                  class="px-3 py-1 rounded-full text-xs transition ${analyticsPeriod === d ? 'bg-[#FFB5A7] text-white font-semibold' : 'text-[#7D6E63]'}">${d}일</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Trend Chart -->
+          <div class="pastel-card p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-cute text-sm text-[#4A3F35]">공복 · 식후 평균 혈당 추이</span>
+              <span class="text-[10px] text-[#9C8B80]">점선: 목표 상한</span>
+            </div>
+            <div class="h-48 relative">
+              <canvas id="trendChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Post-Meal Exercise Effect -->
+          <div class="pastel-card p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="font-cute text-sm text-[#4A3F35]">👟 식후 운동 효과 비교</h3>
+              ${exDiff !== null && exDiff > 0 ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#D8F3DC] text-[#2D6A4F]">평균 ${exDiff} 낮음 ✨</span>` : ''}
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="p-3 rounded-2xl bg-[#EDF9F1] border border-[#D4F0DE] text-center">
+                <div class="text-[11px] text-[#2D6A4F]">운동 했을 때 (${exDoneMeals.length}회)</div>
+                <div class="font-cute text-xl text-[#2D6A4F] mt-0.5">${avgExDone ?? '-'} <span class="text-xs font-normal">mg/dL</span></div>
+              </div>
+              <div class="p-3 rounded-2xl bg-[#FFF5F0] border border-[#FDE2D8] text-center">
+                <div class="text-[11px] text-[#A84A32]">운동 안 했을 때 (${exNoneMeals.length}회)</div>
+                <div class="font-cute text-xl text-[#A84A32] mt-0.5">${avgExNone ?? '-'} <span class="text-xs font-normal">mg/dL</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Safe vs Caution TOP 5 -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="pastel-card p-3.5">
+              <h3 class="font-cute text-xs text-[#2D6A4F] mb-2">🟢 안정 메뉴 TOP 5</h3>
+              ${safeMenus.length ? safeMenus.map(k => `
+                <button onclick="selectAnalyticsKeyword('${escapeHtml(k.kw)}')" class="w-full flex items-center justify-between py-1 text-xs hover:bg-[#EDF9F1] rounded-lg px-1">
+                  <span class="truncate text-[#4A3F35]">#${escapeHtml(k.kw)}</span>
+                  <span class="font-semibold text-[#2D6A4F] shrink-0">${k.avg}</span>
+                </button>
+              `).join('') : `<p class="text-[11px] text-[#9C8B80]">2회 이상 기록 시 표시</p>`}
+            </div>
+            <div class="pastel-card p-3.5">
+              <h3 class="font-cute text-xs text-[#A4243B] mb-2">🔴 주의 메뉴 TOP 5</h3>
+              ${cautionMenus.length ? cautionMenus.map(k => `
+                <button onclick="selectAnalyticsKeyword('${escapeHtml(k.kw)}')" class="w-full flex items-center justify-between py-1 text-xs hover:bg-[#FFF0F0] rounded-lg px-1">
+                  <span class="truncate text-[#4A3F35]">#${escapeHtml(k.kw)}</span>
+                  <span class="font-semibold text-[#A4243B] shrink-0">${k.avg}</span>
+                </button>
+              `).join('') : `<p class="text-[11px] text-[#9C8B80]">초과 메뉴가 없어요 ✨</p>`}
+            </div>
+          </div>
+
+          <!-- Keyword Search & Detail Report -->
+          <div class="pastel-card p-4 space-y-3">
+            <h3 class="font-cute text-sm text-[#4A3F35]">🔍 키워드별 식후 혈당 리포트</h3>
+            <input type="text" value="${escapeHtml(keywordSearchQuery)}"
+              onchange="onKeywordSearchInput(this.value)"
+              placeholder="메뉴 키워드 검색 (예: 현미밥, 파스타)"
+              class="w-full px-3.5 py-2 rounded-2xl bg-[#FFFDF9] border border-[#EADCD5] text-xs focus:outline-none focus:border-[#FFB5A7]" />
+            <div class="flex flex-wrap gap-1.5">
+              ${quickKeywords.map(kw => `
+                <button onclick="selectAnalyticsKeyword('${escapeHtml(kw)}')"
+                  class="px-2.5 py-1 rounded-full text-[11px] border transition ${selectedKeyword === kw ? 'bg-[#CDB4DB] text-white border-[#CDB4DB] font-semibold' : 'bg-white text-[#7D6E63] border-[#EADCD5]'}">
+                  #${escapeHtml(kw)}
+                </button>
+              `).join('')}
+            </div>
+            <div class="pt-1">${kwReportHtml}</div>
+          </div>
+        </div>
+      `;
+
+      renderTrendChart(periodRecords);
+    }
+
+    function renderTrendChart(periodRecords) {
+      const canvas = document.getElementById('trendChart');
+      if (!canvas) return;
+      if (trendChartInstance) {
+        trendChartInstance.destroy();
+        trendChartInstance = null;
+      }
+
+      const labels = periodRecords.map(r => r.date.slice(5));
+      const fastingData = periodRecords.map(r => r.fasting?.glucose ?? null);
+      const postData = periodRecords.map(r => {
+        const vals = (r.meals || []).map(m => m.postMeal2h?.glucose).filter(v => v !== null && v !== undefined);
+        return vals.length ? Math.round(vals.reduce((a, b) => a + Number(b), 0) / vals.length) : null;
+      });
+      const fTarget = Number(appData.settings.targets.fastingNormalMax);
+      const pTarget = Number(appData.settings.targets.postMealNormalMax);
+
+      trendChartInstance = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: '식후 평균',
+              data: postData,
+              borderColor: '#FF9EAA',
+              backgroundColor: 'rgba(255, 158, 170, 0.15)',
+              tension: 0.35,
+              spanGaps: true,
+              pointRadius: 3.5
+            },
+            {
+              label: '공복',
+              data: fastingData,
+              borderColor: '#9B87D9',
+              backgroundColor: 'rgba(155, 135, 217, 0.12)',
+              tension: 0.35,
+              spanGaps: true,
+              pointRadius: 3.5
+            },
+            {
+              label: `식후 상한 (${pTarget})`,
+              data: labels.map(() => pTarget),
+              borderColor: '#FFB5A7',
+              borderDash: [5, 5],
+              borderWidth: 1.2,
+              pointRadius: 0,
+              fill: false
+            },
+            {
+              label: `공복 상한 (${fTarget})`,
+              data: labels.map(() => fTarget),
+              borderColor: '#CDB4DB',
+              borderDash: [4, 4],
+              borderWidth: 1.2,
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 10, font: { size: 10, family: 'Gowun Dodum' } }
+            }
+          },
+          scales: {
+            y: {
+              suggestedMin: 70,
+              suggestedMax: 180,
+              grid: { color: '#F6EAE5' },
+              ticks: { font: { size: 10 } }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 10 } }
+            }
+          }
+        }
+      });
+    }
+
+    /* =========================================================================
+       9. TAB 4: SETTINGS (GOOGLE DRIVE, TARGET UPPER LIMITS, KEYWORDS, EXPORT)
+    ========================================================================= */
+    function renderSettingsTab(container) {
+      const ds = appData.driveSync || {};
+      const t = appData.settings.targets;
+      const favs = appData.settings.favoriteKeywords || [];
+      const currentOrigin = window.location.origin;
+
+      container.innerHTML = `
+        <div class="space-y-4 animate-pop">
+          <h2 class="font-cute text-lg text-[#4A3F35]">⚙️ 설정 & 데이터 관리</h2>
+
+          <!-- Google Drive Sync Card -->
+          <div class="pastel-card p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-cute text-base text-[#4A3F35]">☁️ 구글 드라이브 동기화</h3>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${ds.connected ? 'bg-[#D8F3DC] text-[#2D6A4F]' : 'bg-[#F5EFEA] text-[#7D6E63]'}">
+                ${ds.connected ? '연결됨' : '미연결'}
+              </span>
+            </div>
+
+            <!-- Current Origin Helper -->
+            <div class="p-2.5 rounded-2xl bg-[#FFF9F2] border border-[#FDE2C8] space-y-1">
+              <div class="text-[11px] text-[#8C6200] font-medium">현재 앱 주소 (승인된 자바스크립트 원본용)</div>
+              <div class="flex items-center justify-between gap-2">
+                <code class="text-[11px] text-[#4A3F35] truncate">${escapeHtml(currentOrigin)}</code>
+                <button onclick="copyCurrentOrigin()" class="px-2.5 py-1 rounded-xl bg-white border border-[#FDE2C8] text-[11px] text-[#8C6200] shrink-0 active:scale-95">주소 복사</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-[#7D6E63] mb-1">Google OAuth 클라이언트 ID</label>
+              <input id="driveClientIdInput" type="text" value="${escapeHtml(ds.clientId || '')}"
+                placeholder="...apps.googleusercontent.com"
+                class="w-full px-3 py-2 rounded-2xl bg-[#FFFDF9] border border-[#EADCD5] text-xs focus:outline-none focus:border-[#CDB4DB]" />
+            </div>
+
+            ${ds.connected ? `
+              <div class="text-xs text-[#6B5A4E] bg-[#F8F4FF] p-3 rounded-2xl border border-[#EAE0FA] space-y-1">
+                <div>👤 계정: <b>${escapeHtml(ds.email || '구글 계정')}</b></div>
+                <div>📁 파일: <code>${DRIVE_FILE_NAME}</code></div>
+                <div>🕒 최근 동기화: ${escapeHtml(ds.lastSynced || '아직 없음')}</div>
+              </div>
+            ` : ''}
+
+            ${lastDriveError ? `
+              <div class="p-3 rounded-2xl bg-[#FFE5E5] border border-[#FFB3B3] text-xs text-[#A4243B]">
+                ⚠️ ${escapeHtml(lastDriveError)}
+              </div>
+            ` : ''}
+
+            <div class="flex gap-2">
+              ${ds.connected ? `
+                <button onclick="syncWithGoogleDrive(true, false)" class="flex-1 py-2.5 rounded-2xl bg-[#CDB4DB] text-white font-cute text-sm active:scale-95 transition">🔄 지금 동기화</button>
+                <button onclick="disconnectGoogleDrive()" class="px-4 py-2.5 rounded-2xl bg-[#F5EFEA] text-[#7D6E63] text-xs font-medium">연결 해제</button>
+              ` : `
+                <button onclick="connectGoogleDrive(true)" class="w-full py-2.5 rounded-2xl bg-[#CDB4DB] text-white font-cute text-sm active:scale-95 transition">구글 계정 연결하기 ☁️</button>
+              `}
+            </div>
+          </div>
+
+          <!-- Target Glucose Settings (Upper Bound Only) -->
+          <div class="pastel-card p-4 space-y-3">
+            <h3 class="font-cute text-base text-[#4A3F35]">🎯 목표 혈당 상한선 설정</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-[#7D6E63] mb-1">공복 목표 상한 (≤)</label>
+                <input id="targetFastingInput" type="number" value="${t.fastingNormalMax}"
+                  class="w-full px-3 py-2 rounded-2xl bg-[#FFFDF9] border border-[#EADCD5] font-cute text-base text-[#4A3F35]" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-[#7D6E63] mb-1">식후 2시간 상한 (≤)</label>
+                <input id="targetPostInput" type="number" value="${t.postMealNormalMax}"
+                  class="w-full px-3 py-2 rounded-2xl bg-[#FFFDF9] border border-[#EADCD5] font-cute text-base text-[#4A3F35]" />
+              </div>
+            </div>
+            <p class="text-[11px] text-[#9C8B80]">💡 상한선 이하는 <b>안정 ✨</b>, 초과는 <b>초과</b>로 표시되며, 70 미만은 안전을 위해 <b>저혈당</b>으로 자동 안내돼요.</p>
+            <button onclick="saveTargetSettings()" class="w-full py-2.5 rounded-2xl bg-[#FFB5A7] text-white font-cute text-sm active:scale-95 transition">목표 기준 저장</button>
+          </div>
+
+          <!-- Favorite Keywords Management -->
+          <div class="pastel-card p-4 space-y-3">
+            <h3 class="font-cute text-base text-[#4A3F35]">🏷️ 자주 쓰는 메뉴 키워드</h3>
+            <div class="flex flex-wrap gap-1.5">
+              ${favs.map(kw => `
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-[#FFF5F0] text-[#B85C4B] border border-[#FCE1D7]">
+                  #${escapeHtml(kw)}
+                  <button onclick="removeFavoriteKeyword('${escapeHtml(kw)}')" class="text-[#C88A7C] hover:text-[#A4243B]">✕</button>
+                </span>
+              `).join('')}
+            </div>
+            <div class="flex gap-1.5">
+              <input id="newFavKwInput" type="text" placeholder="새 키워드 입력 (예: 오트밀)"
+                onkeydown="if(event.key==='Enter'){addFavoriteKeyword();}"
+                class="flex-1 px-3 py-2 rounded-2xl bg-[#FFFDF9] border border-[#EADCD5] text-xs" />
+              <button onclick="addFavoriteKeyword()" class="px-4 py-2 rounded-2xl bg-[#FFE5D9] text-[#A84A32] text-xs font-semibold">추가</button>
+            </div>
+          </div>
+
+          <!-- Data Export & Backup -->
+          <div class="pastel-card p-4 space-y-2.5">
+            <h3 class="font-cute text-base text-[#4A3F35]">📂 백업 및 내보내기</h3>
+            <button onclick="exportCSV()" class="w-full py-2.5 rounded-2xl bg-[#EDF9F1] text-[#2D6A4F] border border-[#D4F0DE] text-xs font-semibold active:scale-95 transition">
+              📄 병원 진료용 CSV 내보내기
+            </button>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="exportJSON()" class="py-2.5 rounded-2xl bg-[#F3EFFE] text-[#6D4C91] border border-[#E4D7F5] text-xs font-semibold active:scale-95 transition">
+                💾 JSON 백업
+              </button>
+              <button onclick="document.getElementById('jsonFileInput').click()" class="py-2.5 rounded-2xl bg-[#FFF5F0] text-[#A84A32] border border-[#FDE2D8] text-xs font-semibold active:scale-95 transition">
+                📥 JSON 불러오기
+              </button>
+            </div>
+            <button onclick="openResetConfirmModal()" class="w-full py-2 rounded-2xl text-[11px] text-[#B8A79D] hover:text-[#A4243B]">
+              샘플 데이터로 초기화
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveTargetSettings() {
+      const f = Number(document.getElementById('targetFastingInput')?.value);
+      const p = Number(document.getElementById('targetPostInput')?.value);
+      if (!f || !p || f < 70 || p < 70) {
+        showToast('목표 상한선은 70 이상으로 입력해 주세요!');
+        return;
+      }
+      appData.settings.targets.fastingNormalMax = f;
+      appData.settings.targets.postMealNormalMax = p;
+      saveData(appData);
+      renderApp();
+      showToast('목표 혈당 기준이 저장되었어요 🎯');
+    }
+
+    function addFavoriteKeyword() {
+      const input = document.getElementById('newFavKwInput');
+      const val = (input?.value || '').trim().replace(/^#/, '');
+      if (!val) return;
+      if (!appData.settings.favoriteKeywords.includes(val)) {
+        appData.settings.favoriteKeywords.push(val);
+        saveData(appData);
+        renderApp();
+        showToast(`#${val} 키워드를 추가했어요!`);
+      }
+    }
+
+    function removeFavoriteKeyword(kw) {
+      appData.settings.favoriteKeywords = appData.settings.favoriteKeywords.filter(k => k !== kw);
+      saveData(appData);
+      renderApp();
+    }
+
+    function exportCSV() {
+      const rows = [['날짜', '구분', '시간', '메뉴/내용', '키워드', '초속형(U)', '지속성(U)', '식후운동', '혈당(mg/dL)', '식후측정시간', '메모']];
+      const dates = Object.keys(appData.records).sort();
+      dates.forEach(date => {
+        const rec = appData.records[date];
+        if (rec.fasting) {
+          rows.push([date, '공복', rec.fasting.time || '', '', '', '', '', '', rec.fasting.glucose, '', '']);
+        }
+        (rec.meals || []).forEach(m => {
+          const ex = m.exercise?.done ? `${m.exercise.type || '운동'} ${m.exercise.minutes || 0}분` : '안 함';
+          rows.push([
+            date,
+            MEAL_META[m.type]?.label || m.type,
+            m.time || '',
+            m.menuText || '',
+            (m.keywords || []).join(' '),
+            m.rapidInsulin?.dose ?? 0,
+            '',
+            ex,
+            m.postMeal2h?.glucose ?? '',
+            m.postMeal2h?.time ?? '',
+            m.memo || ''
+          ]);
+        });
+        if (rec.bedtime?.longInsulin) {
+          rows.push([date, '취침전', rec.bedtime.longInsulin.time || '', '지속성 인슐린', '', '', rec.bedtime.longInsulin.dose, '', '', '', '']);
+        }
+      });
+
+      const csvContent = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      downloadBlob(csvContent, 'text/csv;charset=utf-8;', `당톡톡_혈당기록_${getTodayStr()}.csv`);
+      showToast('병원 진료용 CSV 파일을 저장했어요 📄');
+    }
+
+    function exportJSON() {
+      downloadBlob(JSON.stringify(appData, null, 2), 'application/json', `dangtoktok_backup_${getTodayStr()}.json`);
+      showToast('JSON 백업 파일을 저장했어요 💾');
+    }
+
+    function downloadBlob(content, mime, filename) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function handleJsonImport(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.records && parsed.settings) {
+            const currentSync = appData.driveSync;
+            appData = parsed;
+            if (!appData.driveSync) appData.driveSync = currentSync;
+            saveData(appData);
+            renderApp();
+            showToast('백업 데이터를 불러왔어요 ✨');
+          } else {
+            showToast('올바른 당톡톡 백업 파일이 아니에요.');
+          }
+        } catch (err) {
+          showToast('JSON 파일을 읽는 중 오류가 발생했어요.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function openResetConfirmModal() {
+      openModal(`
+        <div class="space-y-4 text-center">
+          <div class="text-3xl">🫧</div>
+          <h3 class="font-cute text-lg text-[#4A3F35]">샘플 데이터로 초기화할까요?</h3>
+          <p class="text-xs text-[#7D6E63]">현재 기기에 저장된 기록이 기본 샘플 데이터로 바뀝니다. (구글 드라이브 클라이언트 ID는 유지돼요)</p>
+          <div class="flex gap-2 pt-2">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-2xl bg-[#F5EFEA] text-[#7D6E63] text-sm font-medium">취소</button>
+            <button onclick="confirmResetData()" class="flex-1 py-2.5 rounded-2xl bg-[#FF8FA3] text-white font-cute text-sm">초기화하기</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function confirmResetData() {
+      const savedSync = { ...appData.driveSync };
+      appData = createInitialData();
+      appData.driveSync = savedSync;
+      saveData(appData, false);
+      closeModal();
+      renderApp();
+      showToast('샘플 데이터로 초기화했어요!');
+    }
+
+    /* =========================================================================
+       10. BOOTSTRAP
+    ========================================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      switchTab('today');
+      if (appData.driveSync?.connected && getValidAccessToken()) {
+        syncWithGoogleDrive(true, true).then(() => renderApp());
+      }
+    });
+  </script>
+</body>
+</html>
